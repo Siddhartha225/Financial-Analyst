@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 
 class SummaryAgent:
@@ -110,7 +113,7 @@ class SummaryAgent:
                     response = client.chat.completions.create(
                         model=model,
                         messages=messages,
-                        max_tokens=300,
+                        max_tokens=180,
                         temperature=0.2,
                     )
                     text = response.choices[0].message.content
@@ -118,16 +121,24 @@ class SummaryAgent:
                     response = client.responses.create(
                         model=model,
                         input=messages,
-                        max_output_tokens=300,
+                        max_output_tokens=180,
                     )
                     text = getattr(response, "output_text", None)
                 break
             except Exception as exc:
-                # retry on rate limit with exponential backoff; give up on other errors
-                if "429" in str(exc) or "rate_limit" in str(exc).lower():
-                    if attempt < 2:
-                        time.sleep(2 ** attempt * 5)
-                        continue
+                exc_str = str(exc).lower()
+                is_rate_limit = "429" in str(exc) or "rate_limit" in exc_str
+                is_daily_limit = "per day" in exc_str or "tpd" in exc_str or "tokens per day" in exc_str
+                logger.warning(
+                    "AI summary failed for %s (attempt %d/3): %s: %s",
+                    payload.get("ticker"), attempt + 1, type(exc).__name__, exc,
+                )
+                if is_daily_limit:
+                    # daily quota exhausted — no point retrying at all
+                    return None
+                if is_rate_limit and attempt < 2:
+                    time.sleep(2 ** attempt * 5)
+                    continue
                 return None
 
         if isinstance(text, str) and text.strip():
@@ -139,27 +150,17 @@ class SummaryAgent:
             {
                 "role": "system",
                 "content": (
-                    "You are a concise technical analyst writing daily stock briefs for "
-                    "experienced Indian equity traders. Rules:\n"
-                    "- Use abbreviations freely: RSI, MACD, SMA, EMA, BB — never explain them\n"
-                    "- Do NOT repeat raw metric values — interpret them (e.g. say 'overbought' not 'RSI at 71.2')\n"
-                    "- Do NOT include a disclaimer — it is already in the report header\n"
-                    "- 3 sentences only:\n"
-                    "  1. Overall trend bias and key signal confluence\n"
-                    "  2. One notable risk or divergence to watch\n"
-                    "  3. What would confirm or invalidate the current setup\n"
-                    "- Be specific: name the signal, the level, or the condition — not generic phrases\n"
-                    "- If volume is elevated, mention it; if the stock is near a 52w high/low, mention it\n"
-                    "- If market_context is provided, use it: reference the stock's rank out of total, "
-                    "compare its return to the sector average, and note if the sector is broadly "
-                    "bullish or bearish — this makes the commentary comparative, not just isolated"
+                    "Expert technical analyst. Rules: use RSI/MACD/SMA abbreviations freely; "
+                    "interpret values not repeat them; no disclaimer; exactly 3 sentences: "
+                    "(1) trend bias + signal confluence, (2) key risk or divergence, "
+                    "(3) what confirms or invalidates the setup. "
+                    "If market_context present: cite rank, compare sector return, note sector breadth."
                 ),
             },
             {
                 "role": "user",
                 "content": (
-                    f"Write a 3-sentence technical brief for this NIFTY 50 stock:\n"
-                    f"{json.dumps(payload, sort_keys=True)}"
+                    f"3-sentence brief:\n{json.dumps(payload, sort_keys=True)}"
                 ),
             },
         ]

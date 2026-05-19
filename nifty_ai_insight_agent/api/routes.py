@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import pandas as pd
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 from nifty_ai_insight_agent.agents.insight_agent import InsightAgent
+from nifty_ai_insight_agent.agents.summary_agent import SummaryAgent
 from nifty_ai_insight_agent.analysis.rankings import rank_stocks
 from nifty_ai_insight_agent.api.schemas import (
     AnalysisResponse,
@@ -20,8 +20,16 @@ from nifty_ai_insight_agent.data.validators import records_to_dataframe
 router = APIRouter()
 
 
-def get_insight_agent() -> InsightAgent:
-    return InsightAgent()
+def get_insight_agent(settings: Settings = Depends(get_settings)) -> InsightAgent:
+    return InsightAgent(
+        summary_agent=SummaryAgent(
+            api_key=settings.openai_api_key,
+            groq_api_key=settings.groq_api_key,
+            provider=settings.ai_summary_provider,
+            model=settings.ai_summary_model,
+            timeout_seconds=settings.ai_summary_timeout_seconds,
+        )
+    )
 
 
 @router.get("/health", response_model=HealthResponse)
@@ -108,4 +116,3 @@ def patterns(
     settings: Settings = Depends(get_settings),
 ) -> dict[str, object]:
     return analyze_records(request=request, agent=agent, settings=settings)
-

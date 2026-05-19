@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from io import StringIO
 
 import pandas as pd
 
@@ -71,18 +70,6 @@ FALLBACK_SYMBOLS: tuple[NiftyConstituent, ...] = (
     NiftyConstituent("UltraTech Cement Ltd.", "Construction Materials", "ULTRACEMCO"),
     NiftyConstituent("Wipro Ltd.", "Information Technology", "WIPRO"),
 )
-
-
-def parse_constituents_csv(content: str) -> list[NiftyConstituent]:
-    frame = pd.read_csv(StringIO(content))
-    return [
-        NiftyConstituent(
-            company_name=str(row["Company Name"]),
-            industry=str(row["Industry"]),
-            symbol=str(row["Symbol"]),
-        )
-        for _, row in frame.iterrows()
-    ]
 
 
 def load_constituents_from_nse() -> list[NiftyConstituent]:

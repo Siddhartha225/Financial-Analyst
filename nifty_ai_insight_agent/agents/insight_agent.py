@@ -13,11 +13,23 @@ class InsightAgent:
     def __init__(self, summary_agent: SummaryAgent | None = None) -> None:
         self._summary_agent = summary_agent or SummaryAgent()
 
-    def analyze(self, ticker: str, data: pd.DataFrame) -> dict[str, object]:
+    def analyze(
+        self,
+        ticker: str,
+        data: pd.DataFrame,
+        company_name: str | None = None,
+        industry: str | None = None,
+    ) -> dict[str, object]:
         indicator_data = add_indicators(data)
         metrics = latest_metrics(indicator_data)
         patterns = detect_patterns(indicator_data)
-        summary = self._summary_agent.summarize(ticker=ticker, metrics=metrics, patterns=patterns)
+        summary = self._summary_agent.summarize(
+            ticker=ticker,
+            metrics=metrics,
+            patterns=patterns,
+            company_name=company_name,
+            industry=industry,
+        )
 
         return {
             "ticker": ticker,
@@ -30,4 +42,3 @@ class InsightAgent:
                 "end_date": data["date"].iloc[-1].date().isoformat(),
             },
         }
-

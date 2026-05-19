@@ -79,13 +79,58 @@ Fetch live data when `yfinance` is installed and network access is available:
 curl "http://127.0.0.1:8000/analyze/live/RELIANCE.NS"
 ```
 
+## AI Summaries
+
+By default, summaries fall back to a deterministic local summary. To enable AI-generated
+summaries, install the dependencies and provide either a Groq or OpenAI API key.
+
+Groq is preferred automatically when a Groq key is available:
+
+```bash
+export GROQ_API_KEY="..."
+# or
+export NIFTY_AGENT_GROQ_API_KEY="..."
+```
+
+OpenAI is also supported:
+
+```bash
+export OPENAI_API_KEY="..."
+# or
+export NIFTY_AGENT_OPENAI_API_KEY="..."
+```
+
+Optional settings:
+
+```bash
+export NIFTY_AGENT_AI_SUMMARY_PROVIDER="groq"  # auto, groq, openai, or local
+export NIFTY_AGENT_AI_SUMMARY_MODEL="llama-3.3-70b-versatile"
+export NIFTY_AGENT_AI_SUMMARY_TIMEOUT_SECONDS="20"
+```
+
 ## Tests
 
 ```bash
 pytest
 ```
 
+## Weekly Agentic Workflow
+
+Run the weekly workflow manually:
+
+```bash
+.venv/bin/python scripts/run_weekly_workflow.py
+```
+
+The workflow:
+
+- Fetches current NIFTY 50 constituents.
+- Pulls 1 year of daily stock data.
+- Runs the stateless insight agent for every stock.
+- Writes a timestamped TXT report in `reports/`.
+- Updates `reports/latest_nifty50_insight_report.txt`.
+- Updates `reports/latest_run.json` with run metadata.
+
 ## Notes
 
 The summaries are deterministic and informational. They do not provide investment advice.
-

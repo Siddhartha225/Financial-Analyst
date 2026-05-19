@@ -1,13 +1,22 @@
 from __future__ import annotations
 
-import os
-import smtplib
-from email.message import EmailMessage
+import base64
 from pathlib import Path
+
+import requests
+
+from nifty_ai_insight_agent.core.config import get_settings
 
 
 class EmailConfigurationError(Exception):
-    """Raised when SMTP settings are not available."""
+    """Raised when Brevo email settings are not available."""
+
+
+class EmailDeliveryError(Exception):
+    """Raised when the Brevo API returns an error."""
+
+
+_BREVO_SEND_URL = "https://api.brevo.com/v3/smtp/email"
 
 
 def send_report_email(
@@ -15,32 +24,38 @@ def send_report_email(
     subject: str,
     body: str,
     attachment_path: Path,
+    *,
+    sender: str | None = None,
+    sender_name: str | None = None,
 ) -> None:
-    smtp_host = os.getenv("SMTP_HOST")
-    smtp_port = int(os.getenv("SMTP_PORT", "587"))
-    smtp_user = os.getenv("SMTP_USER")
-    smtp_password = os.getenv("SMTP_PASSWORD")
-    sender = os.getenv("SMTP_FROM", smtp_user or "")
+    settings = get_settings()
+    api_key = settings.brevo_api_key
+    sender_email = sender or settings.email_sender
+    resolved_sender_name = sender_name or settings.email_sender_name
 
-    if not smtp_host or not smtp_user or not smtp_password or not sender:
-        raise EmailConfigurationError(
-            "SMTP_HOST, SMTP_USER, SMTP_PASSWORD, and SMTP_FROM or SMTP_USER are required."
-        )
+    if not api_key:
+        raise EmailConfigurationError("NIFTY_AGENT_BREVO_API_KEY is required.")
+    if not sender_email:
+        raise EmailConfigurationError("NIFTY_AGENT_EMAIL_SENDER is required.")
 
-    message = EmailMessage()
-    message["From"] = sender
-    message["To"] = recipient
-    message["Subject"] = subject
-    message.set_content(body)
-    message.add_attachment(
-        attachment_path.read_bytes(),
-        maintype="text",
-        subtype="markdown",
-        filename=attachment_path.name,
+    encoded_attachment = base64.b64encode(attachment_path.read_bytes()).decode()
+
+    payload = {
+        "sender": {"name": resolved_sender_name, "email": sender_email},
+        "to": [{"email": recipient}],
+        "subject": subject,
+        "textContent": body,
+        "attachment": [{"content": encoded_attachment, "name": attachment_path.name}],
+    }
+
+    response = requests.post(
+        _BREVO_SEND_URL,
+        json=payload,
+        headers={"api-key": api_key, "Content-Type": "application/json"},
+        timeout=30,
     )
 
-    with smtplib.SMTP(smtp_host, smtp_port) as server:
-        server.starttls()
-        server.login(smtp_user, smtp_password)
-        server.send_message(message)
-
+    if not response.ok:
+        raise EmailDeliveryError(
+            f"Brevo API error {response.status_code}: {response.text}"
+        )

@@ -7,7 +7,9 @@ from pathlib import Path
 import pandas as pd
 
 from nifty_ai_insight_agent.agents.insight_agent import InsightAgent
+from nifty_ai_insight_agent.agents.summary_agent import SummaryAgent
 from nifty_ai_insight_agent.analysis.rankings import rank_stocks
+from nifty_ai_insight_agent.core.config import get_settings
 from nifty_ai_insight_agent.core.errors import AgentError
 from nifty_ai_insight_agent.data.loader import fetch_yfinance_history
 from nifty_ai_insight_agent.data.nifty50 import (
@@ -36,7 +38,16 @@ def generate_nifty50_report(
     file_extension: str = "md",
 ) -> tuple[Path, dict[str, object]]:
     output_dir.mkdir(parents=True, exist_ok=True)
-    agent = InsightAgent()
+    settings = get_settings()
+    agent = InsightAgent(
+        summary_agent=SummaryAgent(
+            api_key=settings.openai_api_key,
+            groq_api_key=settings.groq_api_key,
+            provider=settings.ai_summary_provider,
+            model=settings.ai_summary_model,
+            timeout_seconds=settings.ai_summary_timeout_seconds,
+        )
+    )
     constituents = load_nifty50_constituents(use_live_constituents=use_live_constituents)
 
     analyses: list[dict[str, object]] = []
@@ -48,7 +59,12 @@ def generate_nifty50_report(
         try:
             frame = fetch_yfinance_history(ticker=ticker, period=period, interval=interval)
             stock_frames[ticker] = frame
-            analysis = agent.analyze(ticker=ticker, data=frame)
+            analysis = agent.analyze(
+                ticker=ticker,
+                data=frame,
+                company_name=constituent.company_name,
+                industry=constituent.industry,
+            )
             analysis["company_name"] = constituent.company_name
             analysis["industry"] = constituent.industry
             analyses.append(analysis)

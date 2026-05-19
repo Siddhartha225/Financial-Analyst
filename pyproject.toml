@@ -11,6 +11,8 @@ dependencies = [
   "pydantic>=2.6.0",
   "pydantic-settings>=2.2.0",
   "python-multipart>=0.0.9",
+  "openai>=1.68.0",
+  "requests>=2.31.0",
 ]
 
 [project.optional-dependencies]
@@ -29,4 +31,3 @@ pythonpath = ["."]
 [tool.ruff]
 line-length = 100
 target-version = "py310"
-

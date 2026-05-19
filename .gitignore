@@ -6,4 +6,6 @@ __pycache__/
 .env
 .env.*
 !.env.example
-
+reports/latest_run.json
+reports/latest_nifty50_insight_report.*
+reports/nifty50_insight_report_*

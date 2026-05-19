@@ -53,5 +53,5 @@ def fetch_yfinance_history(
             "Volume": "volume",
         }
     )
+    history = history.dropna(subset=["open", "high", "low", "close", "volume"])
     return validate_price_data(history, minimum_records=minimum_records)
-

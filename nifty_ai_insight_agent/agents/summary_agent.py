@@ -83,12 +83,18 @@ class SummaryAgent:
             else:
                 client = OpenAI(api_key=api_key, timeout=self._timeout_seconds)
 
+        context_keys = (
+            "rsi_14", "macd", "macd_signal", "sma_20", "sma_50",
+            "one_year_return_pct", "annualized_volatility_pct",
+            "drawdown_from_52w_high_pct", "volume_vs_20d_avg_pct",
+            "high_52w", "low_52w", "latest_close",
+        )
         payload = {
             "ticker": ticker,
             "company_name": company_name,
             "industry": industry,
-            "metrics": metrics,
-            "patterns": patterns,
+            "metrics": {k: metrics[k] for k in context_keys if k in metrics},
+            "patterns": [{"name": p["name"], "direction": p["direction"]} for p in patterns],
         }
 
         try:
@@ -97,7 +103,7 @@ class SummaryAgent:
                 response = client.chat.completions.create(
                     model=model,
                     messages=messages,
-                    max_tokens=220,
+                    max_tokens=300,
                     temperature=0.2,
                 )
                 text = response.choices[0].message.content
@@ -120,21 +126,24 @@ class SummaryAgent:
             {
                 "role": "system",
                 "content": (
-                    "You are a financial analyst assistant summarizing NIFTY 50 technical "
-                    "analysis. Use only the supplied metrics and pattern signals. Be concise, "
-                    "balanced, and factual. Do not invent fundamental data, prices, news, "
-                    "targets, or recommendations. Add brief analyst commentary on the setup, "
-                    "the main risk to watch, and what would improve or weaken the technical "
-                    "view. End with: This is informational analysis, not investment advice."
+                    "You are a concise technical analyst writing daily stock briefs for "
+                    "experienced Indian equity traders. Rules:\n"
+                    "- Use abbreviations freely: RSI, MACD, SMA, EMA, BB — never explain them\n"
+                    "- Do NOT repeat raw metric values — interpret them (e.g. say 'overbought' not 'RSI at 71.2')\n"
+                    "- Do NOT include a disclaimer — it is already in the report header\n"
+                    "- 3 sentences only:\n"
+                    "  1. Overall trend bias and key signal confluence\n"
+                    "  2. One notable risk or divergence to watch\n"
+                    "  3. What would confirm or invalidate the current setup\n"
+                    "- Be specific: name the signal, the level, or the condition — not generic phrases\n"
+                    "- If volume is elevated, mention it; if the stock is near a 52w high/low, mention it"
                 ),
             },
             {
                 "role": "user",
                 "content": (
-                    "Write a 4-5 sentence plain-English summary for this NIFTY 50 stock "
-                    "analysis. Include one sentence of additional commentary that names the "
-                    "most important watch point for the next few sessions. Keep it factual and "
-                    f"non-advisory:\n{json.dumps(payload, sort_keys=True)}"
+                    f"Write a 3-sentence technical brief for this NIFTY 50 stock:\n"
+                    f"{json.dumps(payload, sort_keys=True)}"
                 ),
             },
         ]

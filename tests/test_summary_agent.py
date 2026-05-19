@@ -86,7 +86,7 @@ def test_summary_agent_calls_ai_client_with_company_context() -> None:
     assert "RELIANCE.NS" in str(call["input"])
     assert "Oil Gas & Consumable Fuels" in str(call["input"])
     assert "uptrend_alignment" in str(call["input"])
-    assert "watch point" in str(call["input"])
+    assert "technical brief" in str(call["input"])
 
 
 def test_summary_agent_uses_groq_provider_when_groq_key_is_configured() -> None:

@@ -110,16 +110,15 @@ def _render_report(
         if isinstance(pattern, dict)
     )
 
+    source_label = "NSE live" if "nseindia" in constituent_source else constituent_source
     lines = [
         "# NIFTY 50 AI Insight Report",
         "",
-        f"Generated at: {generated_at}",
-        f"Data window: {period}, interval: {interval}",
-        f"Constituent source: {constituent_source}",
-        f"Stocks analyzed: {len(analyses)}",
-        f"Fetch failures: {len(failures)}",
+        f"**Generated:** {generated_at}  |  **Window:** {period} {interval}  "
+        f"|  **Source:** {source_label}  |  **Stocks:** {len(analyses)}  "
+        + (f"|  **Failures:** {len(failures)}" if failures else ""),
         "",
-        "This report is informational analysis, not investment advice.",
+        "*Informational analysis only — not investment advice.*",
         "",
         "## Market Snapshot",
         "",
@@ -129,29 +128,27 @@ def _render_report(
     ]
 
     if rankings:
-        lines.extend(["## Top Ranked Stocks", ""])
+        lines.extend(["## Top 10 Stocks", ""])
+        lines.append("| # | Ticker | 1Y Return | Volatility | Risk-Adj Score |")
+        lines.append("| --- | --- | --- | --- | --- |")
         for row in rankings[:10]:
+            ret = row["one_year_return_pct"]
+            arrow = "▲" if isinstance(ret, float) and ret > 0 else "▼"
             lines.append(
-                "- {ticker}: rank {rank}, return {ret}%, volatility {vol}%, score {score}".format(
-                    ticker=row["ticker"],
-                    rank=row["rank"],
-                    ret=row["one_year_return_pct"],
-                    vol=row["annualized_volatility_pct"],
-                    score=row["risk_adjusted_score"],
-                )
+                f"| {row['rank']} | {row['ticker']} | {arrow} {ret}% "
+                f"| {row['annualized_volatility_pct']}% | {row['risk_adjusted_score']} |"
             )
         lines.append("")
 
-        lines.extend(["## Weakest Ranked Stocks", ""])
+        lines.extend(["## Bottom 10 Stocks", ""])
+        lines.append("| # | Ticker | 1Y Return | Volatility | Risk-Adj Score |")
+        lines.append("| --- | --- | --- | --- | --- |")
         for row in rankings[-10:]:
+            ret = row["one_year_return_pct"]
+            arrow = "▲" if isinstance(ret, float) and ret > 0 else "▼"
             lines.append(
-                "- {ticker}: rank {rank}, return {ret}%, volatility {vol}%, score {score}".format(
-                    ticker=row["ticker"],
-                    rank=row["rank"],
-                    ret=row["one_year_return_pct"],
-                    vol=row["annualized_volatility_pct"],
-                    score=row["risk_adjusted_score"],
-                )
+                f"| {row['rank']} | {row['ticker']} | {arrow} {ret}% "
+                f"| {row['annualized_volatility_pct']}% | {row['risk_adjusted_score']} |"
             )
         lines.append("")
 
@@ -159,21 +156,28 @@ def _render_report(
     for analysis in sorted(analyses, key=lambda item: str(item["ticker"])):
         metrics = analysis["metrics"]
         patterns = analysis["patterns"]
-        pattern_names = ", ".join(pattern["name"] for pattern in patterns[:5]) or "none"
+        pattern_names = ", ".join(
+            p["name"].replace("_", " ").title() for p in patterns[:5]
+        ) or "None"
+        ret = metrics["one_year_return_pct"]
+        ret_arrow = "▲" if isinstance(ret, float) and ret > 0 else "▼"
         lines.extend(
             [
-                f"### {analysis['ticker']} - {analysis['company_name']}",
+                f"### {analysis['ticker']} — {analysis['company_name']}",
                 "",
                 str(analysis["summary"]),
                 "",
                 (
-                    f"- Industry: {analysis['industry']}\n"
-                    f"- Latest close: {metrics['latest_close']}\n"
-                    f"- 1-year return: {metrics['one_year_return_pct']}%\n"
-                    f"- Annualized volatility: {metrics['annualized_volatility_pct']}%\n"
-                    f"- RSI 14: {metrics['rsi_14']}\n"
-                    f"- Patterns: {pattern_names}"
+                    f"| Industry | Close | 1Y Return | Volatility | RSI 14 |\n"
+                    f"| --- | --- | --- | --- | --- |\n"
+                    f"| {analysis['industry']} "
+                    f"| ₹{metrics['latest_close']:,.2f} "
+                    f"| {ret_arrow} {ret}% "
+                    f"| {metrics['annualized_volatility_pct']}% "
+                    f"| {metrics['rsi_14']} |"
                 ),
+                "",
+                f"**Signals:** {pattern_names}",
                 "",
             ]
         )

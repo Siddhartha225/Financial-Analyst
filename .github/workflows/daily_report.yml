@@ -33,11 +33,3 @@ jobs:
           NIFTY_AGENT_EMAIL_SENDER_NAME: ${{ secrets.NIFTY_AGENT_EMAIL_SENDER_NAME }}
           NIFTY_AGENT_EMAIL_RECIPIENT: ${{ secrets.NIFTY_AGENT_EMAIL_RECIPIENT }}
         run: python scripts/run_weekly_workflow.py --email
-
-      - name: Upload report as artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: nifty50-report-${{ github.run_id }}
-          path: reports/
-          retention-days: 30

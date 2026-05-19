@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import shutil
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -22,15 +21,12 @@ def run_weekly_nifty_workflow(
         period=period,
         interval=interval,
         file_extension="txt",
+        fixed_filename="latest_nifty50_insight_report.txt",
     )
-
-    latest_path = output_dir / "latest_nifty50_insight_report.txt"
-    shutil.copyfile(report_path, latest_path)
 
     metadata: dict[str, Any] = {
         "generated_at": datetime.now().astimezone().isoformat(),
         "report_path": str(report_path),
-        "latest_report_path": str(latest_path),
         "period": period,
         "interval": interval,
         "stocks_analyzed": len(result["analyses"]),

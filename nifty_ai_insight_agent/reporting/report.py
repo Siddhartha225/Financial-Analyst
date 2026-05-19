@@ -36,6 +36,7 @@ def generate_nifty50_report(
     interval: str = "1d",
     use_live_constituents: bool = True,
     file_extension: str = "md",
+    fixed_filename: str | None = None,
 ) -> tuple[Path, dict[str, object]]:
     output_dir.mkdir(parents=True, exist_ok=True)
     settings = get_settings()
@@ -83,9 +84,12 @@ def generate_nifty50_report(
         constituent_source=NSE_NIFTY50_CSV_URL if use_live_constituents else "static fallback",
     )
 
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    normalized_extension = file_extension.lower().lstrip(".")
-    path = output_dir / f"nifty50_insight_report_{timestamp}.{normalized_extension}"
+    if fixed_filename:
+        path = output_dir / fixed_filename
+    else:
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        normalized_extension = file_extension.lower().lstrip(".")
+        path = output_dir / f"nifty50_insight_report_{timestamp}.{normalized_extension}"
     path.write_text(report, encoding="utf-8")
     return path, {"analyses": analyses, "rankings": rankings, "failures": failures}
 

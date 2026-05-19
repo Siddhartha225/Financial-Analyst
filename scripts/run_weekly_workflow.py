@@ -36,7 +36,6 @@ def main() -> None:
     )
 
     print(f"Report written: {metadata['report_path']}")
-    print(f"Latest report: {metadata['latest_report_path']}")
     print(f"Stocks analyzed: {metadata['stocks_analyzed']}")
     print(f"Fetch failures: {metadata['fetch_failures']}")
 

@@ -50,21 +50,43 @@ def generate_nifty50_report(
         )
     )
     constituents = load_nifty50_constituents(use_live_constituents=use_live_constituents)
+    constituent_map: dict[str, NiftyConstituent] = {c.yahoo_ticker: c for c in constituents}
 
     analyses: list[dict[str, object]] = []
     stock_frames: dict[str, pd.DataFrame] = {}
     failures: dict[str, str] = {}
 
+    # Phase 1 — fetch all frames so rankings can be computed before any AI call
     for constituent in constituents:
         ticker = constituent.yahoo_ticker
         try:
-            frame = fetch_yfinance_history(ticker=ticker, period=period, interval=interval)
-            stock_frames[ticker] = frame
+            stock_frames[ticker] = fetch_yfinance_history(
+                ticker=ticker, period=period, interval=interval
+            )
+        except Exception as exc:
+            failures[ticker] = f"{type(exc).__name__}: {exc}"
+
+    # Phase 2 — rank all stocks and build per-stock market context
+    rankings = rank_stocks(stock_frames) if stock_frames else []
+    rank_by_ticker = {row["ticker"]: row for row in rankings}
+
+    # Phase 3 — analyze each stock with full market context injected
+    for ticker, frame in stock_frames.items():
+        constituent = constituent_map[ticker]
+        try:
+            market_context = _build_market_context(
+                ticker=ticker,
+                industry=constituent.industry,
+                rankings=rankings,
+                rank_by_ticker=rank_by_ticker,
+                constituent_map=constituent_map,
+            )
             analysis = agent.analyze(
                 ticker=ticker,
                 data=frame,
                 company_name=constituent.company_name,
                 industry=constituent.industry,
+                market_context=market_context,
             )
             analysis["company_name"] = constituent.company_name
             analysis["industry"] = constituent.industry
@@ -73,8 +95,6 @@ def generate_nifty50_report(
             failures[ticker] = str(exc)
         except Exception as exc:
             failures[ticker] = f"{type(exc).__name__}: {exc}"
-
-    rankings = rank_stocks(stock_frames) if stock_frames else []
     report = _render_report(
         analyses=analyses,
         rankings=rankings,
@@ -92,6 +112,40 @@ def generate_nifty50_report(
         path = output_dir / f"nifty50_insight_report_{timestamp}.{normalized_extension}"
     path.write_text(report, encoding="utf-8")
     return path, {"analyses": analyses, "rankings": rankings, "failures": failures}
+
+
+def _build_market_context(
+    ticker: str,
+    industry: str,
+    rankings: list[dict[str, object]],
+    rank_by_ticker: dict[str, dict[str, object]],
+    constituent_map: dict[str, NiftyConstituent],
+) -> dict[str, object]:
+    returns = [r["one_year_return_pct"] for r in rankings if isinstance(r["one_year_return_pct"], float)]
+    positive_count = sum(1 for r in returns if r > 0)
+    market_avg = round(sum(returns) / len(returns), 2) if returns else None
+
+    sector_returns = [
+        r["one_year_return_pct"]
+        for r in rankings
+        if isinstance(r["one_year_return_pct"], float)
+        and constituent_map.get(str(r["ticker"]), NiftyConstituent("", "", "")).industry == industry
+    ]
+    sector_avg = round(sum(sector_returns) / len(sector_returns), 2) if sector_returns else None
+
+    row = rank_by_ticker.get(ticker, {})
+    return {
+        "stock_rank": row.get("rank"),
+        "total_stocks": len(rankings),
+        "positive_return_count": positive_count,
+        "negative_return_count": len(returns) - positive_count,
+        "market_avg_return_pct": market_avg,
+        "sector": industry,
+        "sector_stock_count": len(sector_returns),
+        "sector_avg_return_pct": sector_avg,
+        "top_3_tickers": [r["ticker"] for r in rankings[:3]],
+        "bottom_3_tickers": [r["ticker"] for r in rankings[-3:]],
+    }
 
 
 def _render_report(

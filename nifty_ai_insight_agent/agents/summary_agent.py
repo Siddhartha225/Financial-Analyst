@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from typing import Any
 
 
@@ -35,6 +36,7 @@ class SummaryAgent:
         patterns: list[dict[str, str]],
         company_name: str | None = None,
         industry: str | None = None,
+        market_context: dict | None = None,
     ) -> str:
         provider, api_key, _ = self._resolve_provider()
         if self._client is not None or (provider and api_key):
@@ -44,6 +46,7 @@ class SummaryAgent:
                 patterns=patterns,
                 company_name=company_name,
                 industry=industry,
+                market_context=market_context,
             )
             if ai_summary:
                 return ai_summary
@@ -63,6 +66,7 @@ class SummaryAgent:
         patterns: list[dict[str, str]],
         company_name: str | None,
         industry: str | None,
+        market_context: dict | None = None,
     ) -> str | None:
         client = self._client
         provider, api_key, model = self._resolve_provider()
@@ -95,27 +99,36 @@ class SummaryAgent:
             "industry": industry,
             "metrics": {k: metrics[k] for k in context_keys if k in metrics},
             "patterns": [{"name": p["name"], "direction": p["direction"]} for p in patterns],
+            "market_context": market_context,
         }
 
-        try:
-            messages = self._build_messages(payload)
-            if provider == "groq":
-                response = client.chat.completions.create(
-                    model=model,
-                    messages=messages,
-                    max_tokens=300,
-                    temperature=0.2,
-                )
-                text = response.choices[0].message.content
-            else:
-                response = client.responses.create(
-                    model=model,
-                    input=messages,
-                    max_output_tokens=220,
-                )
-                text = getattr(response, "output_text", None)
-        except Exception:
-            return None
+        messages = self._build_messages(payload)
+        text = None
+        for attempt in range(3):
+            try:
+                if provider == "groq":
+                    response = client.chat.completions.create(
+                        model=model,
+                        messages=messages,
+                        max_tokens=300,
+                        temperature=0.2,
+                    )
+                    text = response.choices[0].message.content
+                else:
+                    response = client.responses.create(
+                        model=model,
+                        input=messages,
+                        max_output_tokens=300,
+                    )
+                    text = getattr(response, "output_text", None)
+                break
+            except Exception as exc:
+                # retry on rate limit with exponential backoff; give up on other errors
+                if "429" in str(exc) or "rate_limit" in str(exc).lower():
+                    if attempt < 2:
+                        time.sleep(2 ** attempt * 5)
+                        continue
+                return None
 
         if isinstance(text, str) and text.strip():
             return text.strip()
@@ -136,7 +149,10 @@ class SummaryAgent:
                     "  2. One notable risk or divergence to watch\n"
                     "  3. What would confirm or invalidate the current setup\n"
                     "- Be specific: name the signal, the level, or the condition — not generic phrases\n"
-                    "- If volume is elevated, mention it; if the stock is near a 52w high/low, mention it"
+                    "- If volume is elevated, mention it; if the stock is near a 52w high/low, mention it\n"
+                    "- If market_context is provided, use it: reference the stock's rank out of total, "
+                    "compare its return to the sector average, and note if the sector is broadly "
+                    "bullish or bearish — this makes the commentary comparative, not just isolated"
                 ),
             },
             {

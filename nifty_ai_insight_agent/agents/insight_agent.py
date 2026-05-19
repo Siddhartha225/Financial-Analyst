@@ -19,6 +19,7 @@ class InsightAgent:
         data: pd.DataFrame,
         company_name: str | None = None,
         industry: str | None = None,
+        market_context: dict | None = None,
     ) -> dict[str, object]:
         indicator_data = add_indicators(data)
         metrics = latest_metrics(indicator_data)
@@ -29,6 +30,7 @@ class InsightAgent:
             patterns=patterns,
             company_name=company_name,
             industry=industry,
+            market_context=market_context,
         )
 
         return {

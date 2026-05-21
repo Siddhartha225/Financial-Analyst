@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>NIFTY 50 AI Insight Report</title>
+  <style>
+    /* ── Base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+      font-size: 11pt;
+      color: #1c1c1e;
+      background: #f5f5f7;
+    }
+
+    /* ── Page layout for print/PDF ── */
+    @page {
+      size: A4;
+      margin: 12mm 14mm;
+    }
+    @page :first {
+      margin-top: 0;
+    }
+
+    /* ── Header ── */
+    .report-header {
+      background: #1A1A2E;
+      color: #fff;
+      padding: 28px 32px 22px;
+      page-break-inside: avoid;
+    }
+    .report-header .logo-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 10px;
+    }
+    .report-header .logo-badge {
+      background: #E8871E;
+      color: #fff;
+      font-weight: 800;
+      font-size: 13pt;
+      padding: 5px 12px;
+      border-radius: 6px;
+      letter-spacing: 0.5px;
+    }
+    .report-header h1 {
+      font-size: 18pt;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+    .report-header .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .pill {
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 20px;
+      padding: 3px 11px;
+      font-size: 8.5pt;
+      color: #e2e2e7;
+      white-space: nowrap;
+    }
+    .pill.accent { background: #E8871E; border-color: #E8871E; color: #fff; }
+    .disclaimer {
+      margin-top: 12px;
+      font-size: 7.5pt;
+      color: rgba(255,255,255,0.5);
+      font-style: italic;
+    }
+
+    /* ── Content wrapper ── */
+    .content { padding: 20px 32px 32px; }
+
+    /* ── Section headings ── */
+    .section-title {
+      font-size: 12pt;
+      font-weight: 700;
+      color: #1A1A2E;
+      border-left: 4px solid #E8871E;
+      padding-left: 10px;
+      margin: 24px 0 14px;
+      page-break-after: avoid;
+    }
+
+    /* ── Stat cards (Market Snapshot) ── */
+    .stat-row {
+      display: flex;
+      gap: 14px;
+      margin-bottom: 4px;
+    }
+    .stat-card {
+      flex: 1;
+      background: #fff;
+      border-radius: 10px;
+      padding: 16px 20px;
+      border-top: 4px solid #e5e5ea;
+      page-break-inside: avoid;
+    }
+    .stat-card.bullish { border-top-color: #16A34A; }
+    .stat-card.bearish { border-top-color: #DC2626; }
+    .stat-card.neutral { border-top-color: #E8871E; }
+    .stat-card .stat-value {
+      font-size: 26pt;
+      font-weight: 800;
+      line-height: 1;
+      color: #1c1c1e;
+    }
+    .stat-card.bullish .stat-value { color: #16A34A; }
+    .stat-card.bearish .stat-value { color: #DC2626; }
+    .stat-card.neutral .stat-value { color: #E8871E; }
+    .stat-card .stat-label {
+      font-size: 8.5pt;
+      color: #6e6e73;
+      margin-top: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: 600;
+    }
+
+    /* ── Rankings tables ── */
+    .rankings-row {
+      display: flex;
+      gap: 14px;
+      margin-bottom: 4px;
+    }
+    .rankings-block {
+      flex: 1;
+      background: #fff;
+      border-radius: 10px;
+      overflow: hidden;
+      page-break-inside: avoid;
+    }
+    .rankings-block .block-head {
+      padding: 11px 16px;
+      font-size: 9pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    .rankings-block.top10 .block-head { background: #f0fdf4; color: #15803d; border-bottom: 1px solid #bbf7d0; }
+    .rankings-block.bottom10 .block-head { background: #fef2f2; color: #b91c1c; border-bottom: 1px solid #fecaca; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 8.5pt;
+    }
+    thead th {
+      background: #f5f5f7;
+      padding: 7px 10px;
+      text-align: left;
+      font-weight: 600;
+      color: #6e6e73;
+      font-size: 7.5pt;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      border-bottom: 1px solid #e5e5ea;
+    }
+    thead th:first-child { width: 32px; text-align: center; }
+    thead th.num { text-align: right; }
+    tbody tr:nth-child(even) { background: #fafafa; }
+    tbody td {
+      padding: 7px 10px;
+      border-bottom: 1px solid #f0f0f2;
+      vertical-align: middle;
+    }
+    tbody td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tbody tr:last-child td { border-bottom: none; }
+
+    .rank-badge {
+      display: inline-block;
+      width: 22px;
+      height: 22px;
+      line-height: 22px;
+      text-align: center;
+      background: #e5e5ea;
+      border-radius: 50%;
+      font-size: 7.5pt;
+      font-weight: 700;
+      color: #3a3a3c;
+    }
+    .rank-badge.gold   { background: #fde68a; color: #78350f; }
+    .rank-badge.silver { background: #e2e8f0; color: #334155; }
+    .rank-badge.bronze { background: #fed7aa; color: #7c2d12; }
+
+    .ticker-cell { font-weight: 700; color: #1A1A2E; font-size: 8.5pt; }
+    .ret.pos { color: #16A34A; font-weight: 600; }
+    .ret.neg { color: #DC2626; font-weight: 600; }
+
+    /* ── Stock cards ── */
+    .stock-card {
+      background: #fff;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      overflow: hidden;
+      page-break-inside: avoid;
+    }
+    .stock-card-head {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 12px 16px 10px;
+      border-bottom: 1px solid #f0f0f2;
+      background: #fafafa;
+    }
+    .stock-ticker {
+      font-size: 11pt;
+      font-weight: 800;
+      color: #1A1A2E;
+    }
+    .stock-name {
+      font-size: 9pt;
+      color: #6e6e73;
+      font-weight: 500;
+    }
+    .stock-industry {
+      margin-left: auto;
+      font-size: 7.5pt;
+      color: #8e8e93;
+      font-style: italic;
+      white-space: nowrap;
+    }
+    .stock-body { padding: 12px 16px; }
+    .stock-summary {
+      font-size: 8.5pt;
+      line-height: 1.6;
+      color: #3a3a3c;
+      margin-bottom: 10px;
+    }
+    .metrics-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .metric-pill {
+      background: #f5f5f7;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 7.5pt;
+      color: #3a3a3c;
+      border: 1px solid #e5e5ea;
+    }
+    .metric-pill strong { color: #1c1c1e; }
+    .metric-pill.pos { background: #f0fdf4; border-color: #bbf7d0; }
+    .metric-pill.pos strong { color: #15803d; }
+    .metric-pill.neg { background: #fef2f2; border-color: #fecaca; }
+    .metric-pill.neg strong { color: #b91c1c; }
+    .metric-pill.rsi-ob { background: #fef2f2; border-color: #fecaca; }
+    .metric-pill.rsi-ob strong { color: #b91c1c; }
+    .metric-pill.rsi-os { background: #f0fdf4; border-color: #bbf7d0; }
+    .metric-pill.rsi-os strong { color: #15803d; }
+
+    .signals-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .signal-chip {
+      border-radius: 20px;
+      padding: 2px 9px;
+      font-size: 7pt;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+    .signal-chip.bullish { background: #dcfce7; color: #15803d; }
+    .signal-chip.bearish { background: #fee2e2; color: #b91c1c; }
+    .signal-chip.neutral { background: #f3f4f6; color: #4b5563; }
+
+    /* ── Failures ── */
+    .failure-list {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 10px;
+      padding: 14px 18px;
+      font-size: 8pt;
+    }
+    .failure-list li { margin-bottom: 4px; color: #7f1d1d; list-style: disc inside; }
+
+    /* ── Footer ── */
+    .report-footer {
+      background: #1A1A2E;
+      color: rgba(255,255,255,0.45);
+      font-size: 7.5pt;
+      text-align: center;
+      padding: 12px 32px;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══ HEADER ══════════════════════════════════════════════════════════ -->
+<div class="report-header">
+  <div class="logo-row">
+    <span class="logo-badge">NIFTY 50</span>
+    <h1>AI Insight Report</h1>
+  </div>
+  <div class="meta-row">
+    <span class="pill accent">{{ generated_at_display }}</span>
+    <span class="pill">Window: {{ report_data.period }} · {{ report_data.interval }}</span>
+    <span class="pill">Source: {{ report_data.constituent_source }}</span>
+    <span class="pill">{{ report_data.stocks_analyzed }} stocks</span>
+    {% if report_data.fetch_failures > 0 %}
+    <span class="pill">{{ report_data.fetch_failures }} failure{{ 's' if report_data.fetch_failures != 1 }}</span>
+    {% endif %}
+  </div>
+  <p class="disclaimer">Informational analysis only — not investment advice.</p>
+</div>
+
+<!-- ══ CONTENT ══════════════════════════════════════════════════════════ -->
+<div class="content">
+
+  <!-- Market Snapshot -->
+  <div class="section-title">Market Snapshot</div>
+  <div class="stat-row">
+    <div class="stat-card bullish">
+      <div class="stat-value">{{ report_data.market_snapshot.bullish_signals }}</div>
+      <div class="stat-label">Bullish signals detected</div>
+    </div>
+    <div class="stat-card bearish">
+      <div class="stat-value">{{ report_data.market_snapshot.bearish_signals }}</div>
+      <div class="stat-label">Bearish signals detected</div>
+    </div>
+    <div class="stat-card neutral">
+      <div class="stat-value">{{ report_data.stocks_analyzed }}</div>
+      <div class="stat-label">Stocks analyzed</div>
+    </div>
+  </div>
+
+  <!-- Rankings -->
+  {% if report_data.rankings %}
+  <div class="section-title">Performance Rankings</div>
+  <div class="rankings-row">
+
+    <!-- Top 10 -->
+    <div class="rankings-block top10">
+      <div class="block-head">▲ Top 10 Performers</div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Ticker</th>
+            <th class="num">1Y Return</th>
+            <th class="num">Volatility</th>
+            <th class="num">Risk-Adj</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in report_data.rankings[:10] %}
+          {% set ret = row.one_year_return_pct %}
+          <tr>
+            <td style="text-align:center">
+              <span class="rank-badge {% if row.rank == 1 %}gold{% elif row.rank == 2 %}silver{% elif row.rank == 3 %}bronze{% endif %}">{{ row.rank }}</span>
+            </td>
+            <td class="ticker-cell">{{ row.ticker | replace('.NS','') }}</td>
+            <td class="num {% if ret is number and ret > 0 %}ret pos{% elif ret is number %}ret neg{% endif %}">
+              {% if ret is number %}{{ '▲' if ret > 0 else '▼' }} {{ ret }}%{% else %}—{% endif %}
+            </td>
+            <td class="num">{{ row.annualized_volatility_pct }}%</td>
+            <td class="num">{{ row.risk_adjusted_score }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Bottom 10 -->
+    <div class="rankings-block bottom10">
+      <div class="block-head">▼ Bottom 10 Performers</div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Ticker</th>
+            <th class="num">1Y Return</th>
+            <th class="num">Volatility</th>
+            <th class="num">Risk-Adj</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in report_data.rankings[-10:] %}
+          {% set ret = row.one_year_return_pct %}
+          <tr>
+            <td style="text-align:center">
+              <span class="rank-badge">{{ row.rank }}</span>
+            </td>
+            <td class="ticker-cell">{{ row.ticker | replace('.NS','') }}</td>
+            <td class="num {% if ret is number and ret > 0 %}ret pos{% elif ret is number %}ret neg{% endif %}">
+              {% if ret is number %}{{ '▲' if ret > 0 else '▼' }} {{ ret }}%{% else %}—{% endif %}
+            </td>
+            <td class="num">{{ row.annualized_volatility_pct }}%</td>
+            <td class="num">{{ row.risk_adjusted_score }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+  {% endif %}
+
+  <!-- Stock Summaries -->
+  <div class="section-title">Stock Summaries</div>
+
+  {% for analysis in report_data.analyses | sort(attribute='ticker') %}
+  {% set metrics = analysis.metrics %}
+  {% set ret = metrics.one_year_return_pct %}
+  {% set rsi = metrics.rsi_14 %}
+  {% set ret_is_pos = ret is number and ret > 0 %}
+  {% set rsi_class = 'rsi-ob' if (rsi is number and rsi > 70) else ('rsi-os' if (rsi is number and rsi < 30) else '') %}
+  <div class="stock-card">
+    <div class="stock-card-head">
+      <span class="stock-ticker">{{ analysis.ticker | replace('.NS','') }}</span>
+      <span class="stock-name">{{ analysis.company_name }}</span>
+      <span class="stock-industry">{{ analysis.industry }}</span>
+    </div>
+    <div class="stock-body">
+      <p class="stock-summary">{{ analysis.summary }}</p>
+      <div class="metrics-row">
+        <div class="metric-pill">
+          Close <strong>₹{{ '{:,.2f}'.format(metrics.latest_close) }}</strong>
+        </div>
+        <div class="metric-pill {% if ret_is_pos %}pos{% elif ret is number %}neg{% endif %}">
+          1Y Return <strong>{% if ret is number %}{{ '▲' if ret_is_pos else '▼' }} {{ ret }}%{% else %}—{% endif %}</strong>
+        </div>
+        <div class="metric-pill">
+          Volatility <strong>{{ metrics.annualized_volatility_pct }}%</strong>
+        </div>
+        <div class="metric-pill {{ rsi_class }}">
+          RSI 14 <strong>{{ rsi if rsi is number else '—' }}</strong>
+        </div>
+        {% if metrics.macd is defined and metrics.macd is number %}
+        <div class="metric-pill {% if metrics.macd > 0 %}pos{% else %}neg{% endif %}">
+          MACD <strong>{{ '%.2f' | format(metrics.macd) }}</strong>
+        </div>
+        {% endif %}
+      </div>
+      {% if analysis.patterns %}
+      <div class="signals-row">
+        {% for pattern in analysis.patterns[:6] %}
+        <span class="signal-chip {{ pattern.direction }}">{{ pattern.name | replace('_', ' ') | title }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+
+  <!-- Fetch Failures -->
+  {% if report_data.failures %}
+  <div class="section-title">Fetch Failures</div>
+  <ul class="failure-list">
+    {% for ticker, reason in report_data.failures.items() %}
+    <li><strong>{{ ticker }}</strong>: {{ reason }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+</div><!-- /content -->
+
+<!-- ══ FOOTER ══════════════════════════════════════════════════════════ -->
+<div class="report-footer">
+  NIFTY 50 AI Insight Report &nbsp;·&nbsp; Generated {{ generated_at_display }}
+  &nbsp;·&nbsp; Informational only — not investment advice
+</div>
+
+</body>
+</html>

@@ -9,15 +9,14 @@ def test_weekly_workflow_writes_latest_report_and_metadata(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    latest_report = tmp_path / "latest_nifty50_insight_report.txt"
+    latest_report = tmp_path / "latest_nifty50_insight_report.pdf"
 
     def fake_generate_nifty50_report(**kwargs):
         assert kwargs["output_dir"] == tmp_path
         assert kwargs["period"] == "6mo"
         assert kwargs["interval"] == "1d"
-        assert kwargs["file_extension"] == "txt"
-        assert kwargs["fixed_filename"] == "latest_nifty50_insight_report.txt"
-        latest_report.write_text("weekly report", encoding="utf-8")
+        assert kwargs["fixed_filename"] == "latest_nifty50_insight_report.pdf"
+        latest_report.write_bytes(b"%PDF-fake")  # dummy PDF bytes
         return latest_report, {
             "analyses": [{"ticker": "RELIANCE.NS"}, {"ticker": "TCS.NS"}],
             "failures": {"BAD.NS": "No market data returned."},
@@ -31,7 +30,7 @@ def test_weekly_workflow_writes_latest_report_and_metadata(
         interval="1d",
     )
 
-    assert latest_report.read_text(encoding="utf-8") == "weekly report"
+    assert latest_report.read_bytes() == b"%PDF-fake"
     assert (tmp_path / "latest_run.json").exists()
     assert metadata["report_path"] == str(latest_report)
     assert metadata["stocks_analyzed"] == 2

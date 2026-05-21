@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
@@ -18,6 +19,7 @@ from nifty_ai_insight_agent.data.nifty50 import (
     NiftyConstituent,
     load_constituents_from_nse,
 )
+from nifty_ai_insight_agent.reporting.html_renderer import render_report_pdf
 
 
 def load_nifty50_constituents(use_live_constituents: bool = True) -> list[NiftyConstituent]:
@@ -35,7 +37,6 @@ def generate_nifty50_report(
     period: str = "1y",
     interval: str = "1d",
     use_live_constituents: bool = True,
-    file_extension: str = "md",
     fixed_filename: str | None = None,
 ) -> tuple[Path, dict[str, object]]:
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -95,23 +96,44 @@ def generate_nifty50_report(
             failures[ticker] = str(exc)
         except Exception as exc:
             failures[ticker] = f"{type(exc).__name__}: {exc}"
-    report = _render_report(
-        analyses=analyses,
-        rankings=rankings,
-        failures=failures,
-        period=period,
-        interval=interval,
-        constituent_source=NSE_NIFTY50_CSV_URL if use_live_constituents else "static fallback",
+    pattern_counter = Counter(
+        p["direction"]
+        for a in analyses
+        for p in a.get("patterns", [])
+        if isinstance(p, dict)
     )
+    constituent_source = NSE_NIFTY50_CSV_URL if use_live_constituents else "static fallback"
+    source_label = "NSE live" if "nseindia" in constituent_source else constituent_source
+
+    report_data = {
+        "generated_at": datetime.now().astimezone().isoformat(),
+        "period": period,
+        "interval": interval,
+        "constituent_source": source_label,
+        "stocks_analyzed": len(analyses),
+        "fetch_failures": len(failures),
+        "failed_tickers": list(failures.keys()),
+        "market_snapshot": {
+            "bullish_signals": pattern_counter.get("bullish", 0),
+            "bearish_signals": pattern_counter.get("bearish", 0),
+        },
+        "rankings": rankings,
+        "analyses": analyses,
+        "failures": failures,
+    }
+
+    json_path = output_dir / "latest_report_data.json"
+    json_path.write_text(json.dumps(report_data, default=str, indent=2), encoding="utf-8")
 
     if fixed_filename:
-        path = output_dir / fixed_filename
+        pdf_path = output_dir / fixed_filename
     else:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        normalized_extension = file_extension.lower().lstrip(".")
-        path = output_dir / f"nifty50_insight_report_{timestamp}.{normalized_extension}"
-    path.write_text(report, encoding="utf-8")
-    return path, {"analyses": analyses, "rankings": rankings, "failures": failures}
+        pdf_path = output_dir / f"nifty50_insight_report_{timestamp}.pdf"
+
+    html_path = pdf_path.with_suffix(".html")
+    render_report_pdf(report_data, pdf_path, html_path)
+    return pdf_path, {"analyses": analyses, "rankings": rankings, "failures": failures}
 
 
 def _build_market_context(

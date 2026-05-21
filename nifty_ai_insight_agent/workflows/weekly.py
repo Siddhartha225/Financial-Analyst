@@ -20,8 +20,7 @@ def run_weekly_nifty_workflow(
         output_dir=output_dir,
         period=period,
         interval=interval,
-        file_extension="txt",
-        fixed_filename="latest_nifty50_insight_report.txt",
+        fixed_filename="latest_nifty50_insight_report.pdf",
     )
 
     metadata: dict[str, Any] = {

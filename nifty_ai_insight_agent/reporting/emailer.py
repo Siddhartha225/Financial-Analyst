@@ -20,7 +20,7 @@ _BREVO_SEND_URL = "https://api.brevo.com/v3/smtp/email"
 
 
 def send_report_email(
-    recipient: str,
+    recipients: list[str],
     subject: str,
     body: str,
     attachment_path: Path,
@@ -42,7 +42,7 @@ def send_report_email(
 
     payload = {
         "sender": {"name": resolved_sender_name, "email": sender_email},
-        "to": [{"email": recipient}],
+        "to": [{"email": r} for r in recipients],
         "subject": subject,
         "textContent": body,
         "attachment": [{"content": encoded_attachment, "name": attachment_path.name}],

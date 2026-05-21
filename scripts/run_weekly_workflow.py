@@ -43,7 +43,7 @@ def main() -> None:
     print(f"Fetch failures: {metadata['fetch_failures']}")
 
     if metadata.get("email_sent"):
-        print(f"Email sent to: {metadata['email_recipient']}")
+        print(f"Email sent to: {', '.join(metadata['email_recipients'])}")
     elif "email_error" in metadata:
         print(f"Email not sent: {metadata['email_error']}")
 
